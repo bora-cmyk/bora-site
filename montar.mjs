@@ -13,6 +13,7 @@ if(!page.match(menu)?.[0].includes('/guia/'))throw Error('Não foi possível ins
 mkdirSync('public',{recursive:true});
 writeFileSync('public/index.html',page);
 cpSync('guia','public/guia',{recursive:true});
+cpSync('links','public/links',{recursive:true});
 if(existsSync('public/privado')||existsSync('public/netlify'))throw Error('Saída insegura.');
 
 console.log('Página da BORA e guia prontos em public.');
