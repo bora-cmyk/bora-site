@@ -2,3 +2,4 @@
 public/
 .env*
 *.pdf
+node_modules/

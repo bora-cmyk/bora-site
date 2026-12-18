@@ -1,4 +1,5 @@
 import {readFileSync,writeFileSync,mkdirSync,cpSync,existsSync} from 'node:fs';
+import {createDecipheriv,createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 process.chdir(fileURLToPath(new URL('.',import.meta.url)));
 if(!existsSync('index.html'))throw Error('A página inicial da BORA precisa permanecer na raiz do repositório.');
@@ -14,3 +15,25 @@ writeFileSync('public/index.html',page);
 cpSync('guia','public/guia',{recursive:true});
 if(existsSync('public/privado')||existsSync('public/netlify'))throw Error('Saída insegura.');
 console.log('Página da BORA e guia prontos em public.');
+
+// ---- PDF do guia: o repositório só tem a versão CRIPTOGRAFADA (AES-256-GCM).
+// Aqui ele é aberto com a chave GUIA_PDF_KEY (variável secreta da Netlify) e
+// gravado no armazenamento privado do deploy (Netlify Blobs), nunca em public/.
+const chave=process.env.GUIA_PDF_KEY;
+if(!chave){
+  if(process.env.CONTEXT==='production')throw Error('GUIA_PDF_KEY ausente: o guia não pode ser entregue. Deploy de produção bloqueado.');
+  console.warn('GUIA_PDF_KEY ausente: prévia sem PDF do guia.');
+}else{
+  const partes=Number(readFileSync('privado/partes.txt','utf8'));
+  if(!Number.isSafeInteger(partes)||partes<1||partes>99)throw Error('privado/partes.txt inválido.');
+  const enc=Buffer.concat(Array.from({length:partes},(_,i)=>readFileSync('privado/guia-2027.enc.'+String(i+1).padStart(2,'0'))));
+  if(enc.subarray(0,5).toString()!=='BORA1')throw Error('Arquivo criptografado do guia inválido.');
+  const d=createDecipheriv('aes-256-gcm',Buffer.from(chave,'base64url'),enc.subarray(5,17));
+  d.setAuthTag(enc.subarray(enc.length-16));
+  const pdf=Buffer.concat([d.update(enc.subarray(17,enc.length-16)),d.final()]); // falha se chave errada ou arquivo adulterado
+  const hash=createHash('sha256').update(pdf).digest('hex');
+  if(hash!==readFileSync('privado/guia-2027.sha256','utf8').trim())throw Error('PDF do guia não confere com o hash registrado.');
+  mkdirSync('.netlify/blobs/deploy',{recursive:true});
+  writeFileSync('.netlify/blobs/deploy/guia-2027.pdf',pdf);
+  console.log('PDF do guia guardado no armazenamento privado do deploy ('+pdf.length+' bytes).');
+}
