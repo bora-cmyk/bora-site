@@ -1,0 +1,16 @@
+import {readFileSync,writeFileSync,mkdirSync,cpSync,existsSync} from 'node:fs';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+if(!existsSync('index.html'))throw Error('A página inicial da BORA precisa permanecer na raiz do repositório.');
+const src=readFileSync('index.html','utf8');
+const menu=/<div\b[^>]*\bid=["']navlinks["'][^>]*>[\s\S]*?<\/div>/i;
+const oldMenu=src.match(menu)?.[0];
+if(!oldMenu||!src.includes('#agenda')||!src.toLowerCase().includes('bora')||src.includes('\uFFFD'))throw Error('O menu do site mudou. Confira a página inicial antes do deploy.');
+const link='<a href="/guia/">Guia da Irlanda</a>';
+const page=oldMenu.includes('/guia/')?src:src.replace(menu,()=>oldMenu.replace(/<a\b[^>]*href=["']#blog["'][^>]*>/i,m=>link+'\n    '+m));
+if(!page.match(menu)?.[0].includes('/guia/'))throw Error('Não foi possível instalar o guia antes de Blog.');
+mkdirSync('public',{recursive:true});
+writeFileSync('public/index.html',page);
+cpSync('guia','public/guia',{recursive:true});
+if(existsSync('public/privado')||existsSync('public/netlify'))throw Error('Saída insegura.');
+console.log('Página da BORA e guia prontos em public.');
