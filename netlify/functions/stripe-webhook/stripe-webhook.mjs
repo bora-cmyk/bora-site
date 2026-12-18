@@ -28,7 +28,7 @@ export default async (req) => {
   if (s.payment_status !== 'paid' || s.livemode !== /_live_/.test(chave)) return ok('não pago');
 
   let vistos = null;
-  try { vistos = getStore('vendas-notificadas'); if (await vistos.get(sid)) return ok('já avisado'); }
+  try { vistos = getStore({name: 'vendas-notificadas', consistency: 'strong'}); if (await vistos.get(sid)) return ok('já avisado'); }
   catch (e) { console.warn('[webhook] dedup indisponível:', e.message); vistos = null; }
 
   const produto = s.metadata?.produto === PRODUTO ? 'Guia BORA Explorar a Irlanda (PDF)'
