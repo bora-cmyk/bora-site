@@ -14,6 +14,7 @@ mkdirSync('public',{recursive:true});
 writeFileSync('public/index.html',page);
 cpSync('guia','public/guia',{recursive:true});
 if(existsSync('public/privado')||existsSync('public/netlify'))throw Error('Saída insegura.');
+
 console.log('Página da BORA e guia prontos em public.');
 
 // ---- PDF do guia: o repositório só tem a versão CRIPTOGRAFADA (AES-256-GCM).
@@ -33,7 +34,8 @@ if(!chave){
   const pdf=Buffer.concat([d.update(enc.subarray(17,enc.length-16)),d.final()]); // falha se chave errada ou arquivo adulterado
   const hash=createHash('sha256').update(pdf).digest('hex');
   if(hash!==readFileSync('privado/guia-2027.sha256','utf8').trim())throw Error('PDF do guia não confere com o hash registrado.');
-  mkdirSync('.netlify/blobs/deploy',{recursive:true});
-  writeFileSync('.netlify/blobs/deploy/guia-2027.pdf',pdf);
-  console.log('PDF do guia guardado no armazenamento privado do deploy ('+pdf.length+' bytes).');
+  // Publica só a versão CRIPTOGRAFADA (a função decifra após confirmar o pagamento).
+  mkdirSync('public/guia-dados',{recursive:true});
+  for(const f of ['partes.txt','guia-2027.sha256',...Array.from({length:partes},(_,i)=>'guia-2027.enc.'+String(i+1).padStart(2,'0'))])cpSync('privado/'+f,'public/guia-dados/'+f);
+  console.log('PDF do guia verificado ('+pdf.length+' bytes); versão criptografada publicada em /guia-dados/.');
 }

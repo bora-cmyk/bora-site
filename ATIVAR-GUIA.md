@@ -16,7 +16,7 @@
 ## Onde fica o PDF
 
 O repositório é público. Por isso ele guarda apenas `privado/guia-2027.enc.NN` (+ `partes.txt`), o PDF criptografado com AES-256-GCM, que é ilegível sem a chave.
-Durante o build, `montar.mjs` decifra o arquivo com a variável secreta `GUIA_PDF_KEY` e o grava no Netlify Blobs do deploy, que é privado. O PDF nunca vai para `public/`.
+Durante o build, `montar.mjs` decifra o arquivo com a variável secreta `GUIA_PDF_KEY` e publica só a versão criptografada em `/guia-dados/`. A função decifra o PDF em memória, com a mesma chave, apenas depois de confirmar o pagamento. O PDF legível nunca vai para `public/`.
 - Se a chave estiver errada ou o arquivo tiver sido adulterado, o build falha.
 - Se `GUIA_PDF_KEY` faltar em produção, o deploy é bloqueado.
 

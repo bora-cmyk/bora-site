@@ -5,7 +5,7 @@
 // recebido, não foi reembolsado e não está em disputa. Nada que venha do
 // navegador do comprador é aceito como prova de pagamento.
 
-import {createHash, createHmac, timingSafeEqual} from 'node:crypto';
+import {createHash, createHmac, timingSafeEqual, createDecipheriv} from 'node:crypto';
 
 export const PRODUTO = 'guia-bora-explorar-irlanda-2027';
 const STRIPE = 'https://api.stripe.com/v1';
@@ -176,4 +176,26 @@ export function prepararPdf(bytes) {
   const buf = Buffer.isBuffer(bytes) ? bytes : Buffer.from(bytes);
   if (buf.length < 1000 || buf.subarray(0, 5).toString() !== '%PDF-') throw Error('PDF do guia inválido');
   return {bytes: buf, hash: createHash('sha256').update(buf).digest('hex')};
+}
+
+// Carrega o PDF criptografado publicado em /guia-dados/ (ilegível sem a chave)
+// e decifra com GUIA_PDF_KEY. AES-256-GCM: chave errada ou arquivo adulterado = erro.
+export async function carregarPdfCifrado(origem, chave, doFetch) {
+  if (!chave) throw Error('GUIA_PDF_KEY ausente');
+  const pegar = async nome => {
+    const r = await doFetch(origem + '/guia-dados/' + nome, {signal: AbortSignal.timeout(20000)});
+    if (!r.ok) throw Error('guia-dados/' + nome + ' HTTP ' + r.status);
+    return Buffer.from(await r.arrayBuffer());
+  };
+  const partes = Number((await pegar('partes.txt')).toString());
+  if (!Number.isSafeInteger(partes) || partes < 1 || partes > 99) throw Error('partes.txt inválido');
+  const hashEsperado = (await pegar('guia-2027.sha256')).toString().trim();
+  const blocos = await Promise.all(Array.from({length: partes}, (_, i) => pegar('guia-2027.enc.' + String(i + 1).padStart(2, '0'))));
+  const enc = Buffer.concat(blocos);
+  if (enc.subarray(0, 5).toString() !== 'BORA1') throw Error('cabeçalho inválido');
+  const d = createDecipheriv('aes-256-gcm', Buffer.from(chave, 'base64url'), enc.subarray(5, 17));
+  d.setAuthTag(enc.subarray(enc.length - 16));
+  const pdf = prepararPdf(Buffer.concat([d.update(enc.subarray(17, enc.length - 16)), d.final()]));
+  if (pdf.hash !== hashEsperado) throw Error('hash do PDF não confere');
+  return pdf;
 }
