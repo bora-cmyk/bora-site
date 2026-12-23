@@ -14,7 +14,12 @@ mkdirSync('public',{recursive:true});
 writeFileSync('public/index.html',page);
 cpSync('guia','public/guia',{recursive:true});
 cpSync('links','public/links',{recursive:true});
-if(existsSync('public/privado')||existsSync('public/netlify'))throw Error('Saída insegura.');
+// Site novo: páginas de passeio, blog, textos legais, estilos, imagens e arquivos para buscadores.
+for(const x of ['a','passeios','blog','termos','cancelamento','robots.txt','sitemap.xml','404.html']){
+  if(!existsSync(x))throw Error('Falta '+x+'. Rode: python3 fontes/gerar.py');
+  cpSync(x,'public/'+x,{recursive:true});
+}
+if(existsSync('public/privado')||existsSync('public/netlify')||existsSync('public/fontes'))throw Error('Saída insegura.');
 
 console.log('Página da BORA e guia prontos em public.');
 

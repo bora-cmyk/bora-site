@@ -1,0 +1,6 @@
+# Buscadores e assistentes de IA podem ler o site
+User-agent: *
+Allow: /
+Disallow: /guia-dados/
+
+Sitemap: https://bora.ie/sitemap.xml
